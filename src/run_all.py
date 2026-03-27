@@ -3,39 +3,46 @@ import os
 import sys
 
 def run_script(script_name):
-    print(f"\n🚀 Çalıştırılıyor: {script_name}...")
+    """Scriptleri calistirir ve hata kontrolu yapar."""
+    print(f"\n🚀 Calistiriliyor: {script_name}...")
     try:
-        # Mevcut python yorumlayıcısını kullanarak scripti çalıştır
+        # Mevcut python yorumlayıcısını kullanarak scripti calistir
         result = subprocess.run([sys.executable, script_name], check=True)
         if result.returncode == 0:
-            print(f"✅ {script_name} başarıyla tamamlandı.")
+            print(f"✅ {script_name} basariyla tamamlandi.")
     except Exception as e:
-        print(f"❌ {script_name} çalışırken hata oluştu: {e}")
+        print(f"❌ {script_name} calisirken kritik hata olustu: {e}")
+        # Bir script hata verirse tum sureci durdur ki hatalı veriyle devam etmeyelim
         sys.exit(1)
 
 def start_pipeline():
-    print("=== LOGO ERP AI MASTER CONTROLLER BAŞLADI ===")
+    print("==============================================")
+    print("📊 LOGO ERP AI MASTER CONTROLLER (V2.0) BASLADI")
+    print("==============================================")
     
-    # 1. VERİ HAZIRLIĞI (Tahsilat ve Talep)
+    # 1. VERI HAZIRLIGI (Tahsilat ve Talep)
     run_script('src/feature_engineering.py')
     run_script('src/demand_feature_engineering.py')
     
-    # 2. MODEL EĞİTİMİ (Zekayı Güncelleme)
+    # 2. MODEL EGITIMI (Zekayi Guncelleme)
     run_script('src/model_training.py')
     run_script('src/demand_model_training.py')
     
-    # 3. TOPLU TAHMİNLER VE LOGO'YA YAZIM (Operasyon)
-    # Gece nöbeti ve Ay sonu tahmini burada devreye giriyor
+    # 3. YENI MODUL: SEPET ANALIZI (Birliktelik Kuralları)
+    # Bu script 'market_basket_rules.csv' dosyasını olusturur
+    run_script('src/basket_analysis.py')
+    
+    # 4. TOPLU TAHMINLER VE LOGO'YA YAZIM
     run_script('src/nightly_batch_predict.py')
     run_script('src/demand_monthly_predict.py')
     
-    # 4. GÜVEN RAPORLARI (Patronlara verilecek kanıtlar)
+    # 5. GUVEN RAPORLARI (Performans Olcumu)
     run_script('src/generate_trust_report.py')
     run_script('src/demand_generate_trust_report.py')
 
     print("\n==============================================")
-    print("🎉 TÜM SİSTEM BAŞARIYLA ÇALIŞTI VE LOGO GÜNCELLENDİ!")
-    print("Artık API servisini başlatıp sonuçları izleyebilirsin.")
+    print("🎉 TUM SISTEM VE SEPET ANALIZI BASARIYLA GUNCELLENDI!")
+    print("Simdi API servisini baslatip sonuclari izleyebilirsin.")
     print("==============================================\n")
 
 if __name__ == "__main__":
