@@ -50,3 +50,35 @@ BEGIN
     PRINT 'USR_ML_TALEP_TAHMIN tablosu zaten mevcut.'
 END
 GO
+
+
+-- ==============================================================================
+-- 3. SEPET ANALİZİ (BİRLİKTELİK KURALLARI) TABLOSU
+-- ==============================================================================
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[USR_ML_SEPET_KURALLARI]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE [dbo].[USR_ML_SEPET_KURALLARI] (
+        [ID] [int] IDENTITY(1,1) NOT NULL,
+        [ANA_URUN] [varchar](51) NOT NULL,
+        [ONERILEN_URUN] [varchar](51) NOT NULL,
+        [GUVEN] [decimal](18, 4) NULL,
+        [LIFT] [decimal](18, 4) NULL,
+        [CALC_DATE] [datetime] DEFAULT GETDATE(),
+        CONSTRAINT [PK_USR_ML_SEPET_KURALLARI] PRIMARY KEY CLUSTERED ([ID] ASC)
+    )
+    PRINT 'USR_ML_SEPET_KURALLARI tablosu oluşturuldu.'
+END
+GO
+
+
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[USR_ML_NAKIT_AKIS]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE [dbo].[USR_ML_NAKIT_AKIS] (
+        [ID] [int] IDENTITY(1,1) NOT NULL,
+        [TARIH] [datetime] NOT NULL,           -- Paranın girmesi beklenen GERÇEK tarih
+        [TOPLAM_GIRIS] [decimal](18, 2) NULL,  -- O gün kasaya girecek net para
+        [FATURA_SAYISI] [int] NULL,            -- Kaç faturadan bu para geliyor?
+        [CALC_DATE] [datetime] DEFAULT GETDATE(),
+        CONSTRAINT [PK_USR_ML_NAKIT_AKIS] PRIMARY KEY CLUSTERED ([ID] ASC)
+    )
+END

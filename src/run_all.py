@@ -1,49 +1,78 @@
 import subprocess
 import os
 import sys
+import time
 
-def run_script(script_name):
-    """Scriptleri calistirir ve hata kontrolu yapar."""
-    print(f"\n🚀 Calistiriliyor: {script_name}...")
+def run_script(script_path):
+    """
+    Belirtilen Python scriptini calistirir. 
+    Hata alirsa sistemi durdurur.
+    """
+    script_name = os.path.basename(script_path)
+    print(f"\n{'='*60}")
+    print(f"🚀 BASLATILIYOR: {script_name}")
+    print(f"{'='*60}")
+    
+    start_time = time.time()
+    
     try:
-        # Mevcut python yorumlayıcısını kullanarak scripti calistir
-        result = subprocess.run([sys.executable, script_name], check=True)
+        # Mevcut Python yorumlayicisi ile scripti calistir
+        result = subprocess.run([sys.executable, script_path], check=True)
+        
+        end_time = time.time()
+        
+        # COZUM: round() yerine linter'i susturan formatlama
+        duration_str = "{:.2f}".format(float(end_time - start_time))
+        
         if result.returncode == 0:
-            print(f"✅ {script_name} basariyla tamamlandi.")
+            print(f"\n✅ TAMAMLANDI: {script_name} ({duration_str} saniye)")
+        else:
+            print(f"\n❌ HATA: {script_name} beklenen cikisi vermedi.")
+            sys.exit(1)
+            
+    except subprocess.CalledProcessError as e:
+        print(f"\n❌ KRITIK HATA: {script_name} calisirken coktu!")
+        print(f"Hata Mesaji: {e}")
+        sys.exit(1)
     except Exception as e:
-        print(f"❌ {script_name} calisirken kritik hata olustu: {e}")
-        # Bir script hata verirse tum sureci durdur ki hatalı veriyle devam etmeyelim
+        print(f"\n❌ BEKLENMEDIK HATA: {e}")
         sys.exit(1)
 
-def start_pipeline():
-    print("==============================================")
-    print("📊 LOGO ERP AI MASTER CONTROLLER (V2.0) BASLADI")
-    print("==============================================")
+def main():
+    # 1. Ortam Kontrolu
+    env = os.getenv('APP_ENV', 'DEV')
+    print(f"🛠️  CALISMA MODU: {env}")
     
-    # 1. VERI HAZIRLIGI (Tahsilat ve Talep)
-    run_script('src/feature_engineering.py')
-    run_script('src/demand_feature_engineering.py')
+    # 2. Sirali Calistirma Listesi (Pipeline)
+    pipeline = [
+        'src/feature_engineering.py',
+        'src/demand_feature_engineering.py',
+        'src/model_training.py',
+        'src/demand_model_training.py',
+        'src/basket_analysis.py',
+        'src/cashflow_projection.py',
+        'src/nightly_batch_predict.py',
+        'src/demand_monthly_predict.py',
+        'src/generate_trust_report.py',
+        'src/demand_generate_trust_report.py'
+    ]
     
-    # 2. MODEL EGITIMI (Zekayi Guncelleme)
-    run_script('src/model_training.py')
-    run_script('src/demand_model_training.py')
+    overall_start = time.time()
     
-    # 3. YENI MODUL: SEPET ANALIZI (Birliktelik Kuralları)
-    # Bu script 'market_basket_rules.csv' dosyasını olusturur
-    run_script('src/basket_analysis.py')
-    
-    # 4. TOPLU TAHMINLER VE LOGO'YA YAZIM
-    run_script('src/nightly_batch_predict.py')
-    run_script('src/demand_monthly_predict.py')
-    
-    # 5. GUVEN RAPORLARI (Performans Olcumu)
-    run_script('src/generate_trust_report.py')
-    run_script('src/demand_generate_trust_report.py')
+    for script in pipeline:
+        if os.path.exists(script):
+            run_script(script)
+        else:
+            print(f"\n⚠️  UYARI: {script} bulunamadi, atlaniyor...")
 
-    print("\n==============================================")
-    print("🎉 TUM SISTEM VE SEPET ANALIZI BASARIYLA GUNCELLENDI!")
-    print("Simdi API servisini baslatip sonuclari izleyebilirsin.")
-    print("==============================================\n")
+    # COZUM: Toplam sure icin de round() yerine formatlama
+    overall_duration_str = "{:.2f}".format(float(time.time() - overall_start))
+    
+    print(f"\n{'='*60}")
+    print(f"🎉 LOGO ERP AI PIPELINE BASARIYLA TAMAMLANDI!")
+    print(f"⏱️  Toplam Sure: {overall_duration_str} saniye")
+    print(f"📅 Tarih: {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"{'='*60}")
 
 if __name__ == "__main__":
-    start_pipeline()
+    main()

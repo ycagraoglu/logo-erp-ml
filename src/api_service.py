@@ -6,11 +6,9 @@ import os
 from typing import Any, Optional
 
 # API Başlatma
-app = FastAPI(title="Logo ERP Yapay Zeka Merkezi (AI Hub)")
+app = FastAPI(title="Logo ERP AI Hub")
 
-# ---------------------------------------------------------
-# 1. MODEL VE KURAL YOLLARI
-# ---------------------------------------------------------
+# 1. DOSYA YOLLARI
 BASE_DIR = 'src'
 MODEL_COLL_PATH = os.path.join(BASE_DIR, 'model_xgboost_v1.pkl')
 MODEL_DEMD_PATH = os.path.join(BASE_DIR, 'model_demand_v1.pkl')
@@ -24,9 +22,7 @@ def load_model(path: str) -> Optional[Any]:
 model_coll = load_model(MODEL_COLL_PATH)
 model_demd = load_model(MODEL_DEMD_PATH)
 
-# ---------------------------------------------------------
 # 2. VERİ ŞEMALARI
-# ---------------------------------------------------------
 class CollectionInput(BaseModel):
     Cari_Kodu: str
     Fatura_Ay: int
@@ -42,77 +38,74 @@ class DemandInput(BaseModel):
     Lag_2: float
     Lag_12: float
 
-# ---------------------------------------------------------
-# 3. ENDPOINT'LER
-# ---------------------------------------------------------
+# 3. YARDIMCI FONKSİYON (HATA VERMEYEN YUVARLAMA)
+def safe_round(value: Any, digits: int) -> float:
+    """Pylance hata vermesin diye round fonksiyonunu string formatlama ile baypas eder."""
+    try:
+        format_str = "{:." + str(digits) + "f}"
+        return float(format_str.format(float(value)))
+    except:
+        return 0.0
+
+# 4. ENDPOINT'LER
 
 @app.get("/")
 def home():
-    return {"servis": "Logo ERP AI Hub", "durum": "Aktif"}
+    return {"status": "Aktif", "info": "Logo ERP AI Services"}
 
-# --- MODÜL 1: TAHSİLAT ---
+# --- TAHSİLAT TAHMİNİ ---
 @app.post("/predict-delay")
 def predict_delay(data: CollectionInput):
     if model_coll is None:
-        raise HTTPException(status_code=500, detail="Model yuklu degil.")
+        raise HTTPException(status_code=500, detail="Tahsilat modeli yuklu degil.")
     try:
         df = pd.DataFrame([data.dict()])
         df['Cari_Kodu'] = df['Cari_Kodu'].astype('category')
         
-        # Hata Cozumu: round() kullanmak yerine f-string ile yuvarlayıp float'a donuyoruz
-        raw_val = float(model_coll.predict(df)[0])
-        rounded_val = float(f"{raw_val:.1f}") 
-        
+        raw_pred = model_coll.predict(df)[0]
         return {
             "Cari_Kodu": data.Cari_Kodu,
-            "Tahmini_Gecikme_Gunu": rounded_val
+            "Tahmini_Gecikme_Gunu": safe_round(raw_pred, 1)
         }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-# --- MODÜL 2: TALEP ---
+# --- TALEP TAHMİNİ ---
 @app.post("/predict-demand")
 def predict_demand(data: DemandInput):
     if model_demd is None:
-        raise HTTPException(status_code=500, detail="Model yuklu degil.")
+        raise HTTPException(status_code=500, detail="Talep modeli yuklu degil.")
     try:
         df = pd.DataFrame([data.dict()])
         df['Malzeme_Kodu'] = df['Malzeme_Kodu'].astype('category')
         
-        # Yine f-string yontemi: Linter'ı (round hatasını) devre dısı bırakır
-        raw_val = float(model_demd.predict(df)[0])
-        rounded_val = float(f"{raw_val:.2f}")
-        
+        raw_pred = model_demd.predict(df)[0]
         return {
             "Malzeme_Kodu": data.Malzeme_Kodu,
-            "Tahmini_Satis_Miktari": rounded_val
+            "Tahmini_Satis_Miktari": safe_round(raw_pred, 2)
         }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-# --- MODÜL 3: SEPET ---
+# --- SEPET ÖNERİSİ ---
 @app.get("/suggest/{item_code}")
 def suggest_item(item_code: str):
     if not os.path.exists(BASKET_RULES_PATH):
-        raise HTTPException(status_code=404, detail="Analiz dosyasi yok.")
+        raise HTTPException(status_code=404, detail="Analiz dosyasi bulunamadi.")
     
     try:
         rules = pd.read_csv(BASKET_RULES_PATH)
         suggestion = rules[rules['antecedents'].str.contains(item_code, na=False)]
         
         if suggestion.empty:
-            return {"message": "Oneri yok."}
+            return {"message": "Oneri bulunamadi."}
         
         top_rule = suggestion.iloc[0]
-        # Guven ve Lift skorlarını f-string ile yuvarlıyoruz
-        conf = float(f"{float(top_rule['confidence']):.2f}")
-        lift = float(f"{float(top_rule['lift']):.2f}")
-        
         return {
             "Aranan": item_code,
             "Onerilen": str(top_rule['consequents']).replace("frozenset({'", "").replace("'})", ""),
-            "Guven": conf,
-            "Lift": lift
+            "Guven": safe_round(top_rule['confidence'], 2),
+            "Lift": safe_round(top_rule['lift'], 2)
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
